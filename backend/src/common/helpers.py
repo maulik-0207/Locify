@@ -1,0 +1,56 @@
+from django.template.loader import render_to_string
+from django.core.mail import EmailMultiAlternatives
+from django.conf import settings
+from django.utils.html import strip_tags
+import random
+
+# use like this: from common.helpers import send_email
+def send_email(subject: str, ctx: dict[str,any], template_path: str, recipient_list: list[str], attachment_list: list[dict] = []) -> int:
+    try:
+        email_from = settings.EMAIL_HOST_USER
+        html_message = render_to_string(template_name=template_path, context=ctx)
+        plain_message = strip_tags(html_message)
+        
+        message = EmailMultiAlternatives(
+            subject=subject,
+            body=plain_message,
+            from_email=email_from,
+            to=recipient_list,
+        )
+        message.attach_alternative(html_message, 'text/html')
+
+        # Attach any files if provided
+        for attachment in attachment_list:
+            if attachment.get("filename") and attachment.get("content") and attachment.get("mimetype"): 
+                message.attach(
+                    filename=attachment.get("filename"),
+                    content=attachment.get("content"),
+                    mimetype=attachment.get("mimetype")
+                )
+
+        # Send the email and return the result
+        result = message.send()
+        return result  # Returns the number of successfully sent emails
+    except Exception as e:
+        print(f"Error while sending email: {e}")
+        return 0
+
+def format_serializer_errors(serializer_errors):
+    data = {
+        "errors" : {
+            "fields" : dict()
+        }
+    }
+    
+    for error in serializer_errors:
+        if error == "non_field_errors":
+            data['errors']['non_field'] = str(serializer_errors[error][0])
+        else:
+            data['errors']['fields'][error] = str(serializer_errors[error][0])
+    
+    return data
+
+def generate_number(length=6):
+    digits = "0123456789"
+    number = "".join(random.choice(digits) for _ in range(length))
+    return number
